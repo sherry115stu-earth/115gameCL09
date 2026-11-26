@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>赤腳國王｜智慧電視展示</title>
+<style>:root{color:#312041;background:#fff7e3;font:100% "Microsoft JhengHei",system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#fff0c7,transparent 52%),radial-gradient(ellipse at bottom right,#e9dbff,transparent 60%),#fff7e3;min-height:100vh}main,header{max-width:1460px;margin:auto;padding:clamp(14px,3vw,36px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,56px)}.hero,.board{padding:clamp(20px,4vw,50px);border-radius:26px}.hero{background:#583a75;color:white}.hero h1{font-size:clamp(38px,8vw,90px);margin:10px 0}.hero p{font-size:clamp(18px,2vw,32px);margin-bottom:22px}.board{background:#fffcf5;border:2px solid #ddc9ea;box-shadow:0 7px #e8d9ed}.bar,.meta{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.meta{justify-content:space-between;color:#624078;font-weight:bold;font-size:clamp(15px,2vw,30px)}.toolbar{margin-top:20px}button,select,.action{font:inherit;font-size:clamp(15px,1.65vw,26px);font-weight:700;color:#422955;border:2px solid #d8bfe7;border-radius:13px;background:#fff;padding:9px 14px;text-decoration:none;display:inline-block}button,.action,select{cursor:pointer}button:disabled{cursor:default;opacity:.58}.primary{background:#ffdb84;border-color:#ffdb84;color:#372744}.prompt{white-space:pre-line;font-size:clamp(26px,4.6vw,65px);line-height:1.25;margin:16px 0}.hint{margin-top:8px;color:#705d7e;font-size:clamp(14px,1.5vw,22px)}.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}.option{font-size:clamp(23px,3vw,44px);background:#f8edff;padding:clamp(12px,2.3vw,26px)}.option.selected{border-color:#8758a1;background:#ebd9ff}.option.correct{background:#daf1de;color:#23533c;border-color:#679d7a}.option:disabled{opacity:1}.feedback,.arranged{font-size:clamp(20px,2.5vw,35px);font-weight:bold;margin-top:12px}.feedback{color:#305d45}.arranged{border:2px dashed #cdb7e0;border-radius:12px;padding:10px;margin-bottom:12px}.score{color:#624078}select{max-width:100%}button:focus-visible,select:focus-visible,a:focus-visible{outline:4px solid #8258c2;outline-offset:3px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>👑 赤腳國王</h1>
+<nav class="bar" aria-label="頁面操作"><a class="action" href="./index.html">回首頁</a><button id="fullscreen" hidden>切換全螢幕</button></nav>
+</header>
+<main>
+<div class="bar" style="margin-bottom:16px"><label for="game">選擇遊戲</label><select id="game"></select><span class="score" id="score"></span></div>
+<section class="board">
+<div class="meta"><span id="type"></span><span id="count"></span></div>
+<p id="hint" class="hint"></p>
+<h2 id="prompt" class="prompt"></h2>
+<div id="arranged" class="arranged" hidden></div>
+<div id="options" class="options"></div>
+<p id="feedback" class="feedback" aria-live="polite"></p>
+<div class="bar toolbar">
+<button id="listen" hidden>🔊 朗讀／提示</button>
+<button id="send" class="primary" hidden>送出排序</button>
+<button id="answer">顯示答案</button>
+<button id="prev">← 上一題</button>
+<button id="next" class="primary">下一題 →</button>
+</div>
+<p id="listenText" class="hint" hidden></p>
+</section>
+<noscript>請啟用瀏覽器的 JavaScript 以顯示題目。</noscript>
+</main>
+<script>function run(games) {
+  var game = 0, index = 0, selected = [], order = [], revealed = false, score = 0;
+  var byId = function(id) { return document.getElementById(id); };
+  var select = byId('game');
+  games.forEach(function(entry, i) {
+    var option = document.createElement('option');
+    option.value = i;
+    option.textContent = entry[0];
+    select.appendChild(option);
+  });
+  function loadQuestion() {
+    var row = games[game][2][index];
+    var n = Array.isArray(row[1]) ? row[1].length : row.length - 1;
+    order = [];
+    for (var i = 0; i < n; i++) order.push(i);
+    for (var j = n - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var old = order[j]; order[j] = order[k]; order[k] = old;
+    }
+    selected = [];
+    revealed = false;
+    byId('listenText').hidden = true;
+    render();
+  }
+  function render() {
+    var entry = games[game], row = entry[2][index];
+    var sorting = Array.isArray(row[1]);
+    var answers = sorting ? row[1] : row.slice(1);
+    var correct = sorting ? selected.join(',') === answers.map(function(_, i) { return i; }).join(',') : selected[0] === 0;
+    byId('type').textContent = entry[0];
+    byId('hint').textContent = entry[1].replace('聽老師手機播放，或請老師念出詞語','聽老師念出詞語，再選答案');
+    byId('count').textContent = '第 ' + (index + 1) + '／' + entry[2].length + ' 題';
+    byId('prompt').textContent = row[0];
+    byId('arranged').hidden = !sorting;
+    byId('arranged').textContent = selected.length ? selected.map(function(i) { return answers[i]; }).join('　') : '依序選出詞卡，再按送出';
+    byId('options').textContent = '';
+    order.forEach(function(i) {
+      var button = document.createElement('button');
+      var picked = selected.indexOf(i);
+      button.className = 'option' + (picked >= 0 ? ' selected' : '') + (revealed && !sorting && i === 0 ? ' correct' : '');
+      button.textContent = answers[i];
+      button.setAttribute('aria-pressed', picked >= 0 ? 'true' : 'false');
+      button.disabled = revealed;
+      button.onclick = function() {
+        if (sorting) {
+          if (picked >= 0) selected.splice(picked, 1);
+          else selected.push(i);
+          render();
+          if (byId('options').children[order.indexOf(i)]) byId('options').children[order.indexOf(i)].focus();
+        } else {
+          selected = [i];
+          submit();
+          byId('next').focus();
+        }
+      };
+      byId('options').appendChild(button);
+    });
+    byId('feedback').textContent = revealed ?
+      (selected.length ? (correct ? '答對了！ ' : '一起看看答案　') : '答案　') + (sorting ? answers.join('') : answers[0]) : '';
+    byId('score').textContent = '答對 ' + score + ' 題';
+    byId('send').hidden = !sorting || revealed || selected.length !== answers.length;
+    byId('answer').disabled = revealed;
+    byId('prev').disabled = index === 0;
+    byId('next').textContent = index + 1 === entry[2].length ? '本關重玩 ↻' : '下一題 →';
+    byId('listen').hidden = game !== 10;
+    byId('listenText').textContent = '朗讀詞語：' + answers[0];
+  }
+  var solved = {};
+  function submit() {
+    if (revealed) return;
+    var answer = games[game][2][index][1];
+    var correct = Array.isArray(answer)
+      ? selected.join(',') === answer.map(function(_, i) { return i; }).join(',')
+      : selected[0] === 0;
+    if (correct && !solved[index]) { solved[index] = true; score++; }
+    revealed = true;
+    render();
+  }
+  function reset() { index = 0; score = 0; solved = {}; loadQuestion(); }
+  select.onchange = function() { game = Number(select.value); reset(); };
+  byId('prev').onclick = function() { if (index > 0) { index--; loadQuestion(); } };
+  byId('next').onclick = function() {
+    if (++index === games[game][2].length) reset();
+    else loadQuestion();
+  };
+  byId('send').onclick = function(){ submit(); byId('next').focus(); };
+  byId('answer').onclick = function(){ selected = []; submit(); byId('next').focus(); };
+  byId('listen').onclick = function() {
+    var voice = window.speechSynthesis && window.speechSynthesis.getVoices().filter(function(v) {
+      return v.localService && /^zh[-_](TW|Hant)/i.test(v.lang);
+    })[0];
+    if (voice) {
+      var spoken = new SpeechSynthesisUtterance(games[game][2][index][1]);
+      spoken.voice = voice;
+      spoken.lang = voice.lang;
+      spoken.rate = 0.8;
+      spoken.onerror = function() { byId('listenText').hidden = false; };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(spoken);
+    } else {
+      byId('listenText').hidden = !byId('listenText').hidden;
+    }
+  };
+  if (document.documentElement.requestFullscreen) {
+    byId('fullscreen').hidden = false;
+    byId('fullscreen').onclick = function(){
+      var operation = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      if (operation && operation.catch) operation.catch(function(){});
+    };
+  }
+  reset();
+}
+
+run([["相似字配對","踩、採與其他形近字",[["用腳（　）在地毯上。","踩","採","睬"],["到果園（　）水果。","採","踩","彩"],["雨後出現了（　）虹。","彩","採","踩"],["他沒有理（　）我。","睬","踩","採"]]],["相似字底座","看部件，選出完整的字",[["足 ＋ 采","踩","採","睬"],["扌 ＋ 采","採","彩","踩"],["氵 ＋ 京","涼","掠","驚"],["毛 ＋ 炎","毯","談","痰"]]],["部首一","替生字找部首",[["「國」的部首？","囗（大口框）","口","玉"],["「宮」的部首？","宀","口","一"],["「涼」的部首？","水（氵）","冫","木"],["「踩」的部首？","足","手","木"]]],["部首二","替生字找部首",[["「毯」的部首？","毛","火","言"],["「暖」的部首？","日","火","心"],["「壞」的部首？","土","衣","口"],["「法」的部首？","水（氵）","土","厶"]]],["部首三","替生字找部首",[["「熱」的部首？","火（灬）","土","水"],["「隨」的部首？","阜（左阝）","邑（右阝）","辵"],["「定」的部首？","宀","疋","一"],["「舒」的部首？","舌","予","人"]]],["句子詞語排序","依序點選詞卡，排出完整句子",[["把句子排好。",["國王","坐著馬車","出門了。"]],["把句子排好。",["馬車壞了，","於是","國王走路回家。"]],["把句子排好。",["小朋友","想出","一個好主意。"]],["把句子排好。",["大家","穿上鞋子後，","走路更舒服了。"]]]],["看圖作答","從圖卡讀出故事線索",[["🚗 ❌ 👣\n馬車壞了，國王怎麼回家？","光著腳走回家","騎馬回家","坐船回家"],["👑 👣 🪨\n國王光腳踩在石子路上，可能有什麼感覺？","腳底不舒服","眼睛很癢","肚子很餓"],["👟 👟\n圖中的東西在課文裡叫什麼？","隨身地毯","王宮地毯","踩高蹺"],["👦 👧 💡\n誰想到讓地毯跟著腳走的主意？","幾個小朋友","馬車車夫","國王一個人"]]],["生字解釋","選出字在詞裡的意思",[["「赤腳」的「赤」是什麼意思？","光著、沒穿鞋襪","跑得快","很暖和"],["「踩」是什麼動作？","用腳踏","用手推","用眼看"],["「隨身」的「隨」是什麼意思？","跟著","離開","等待"],["「難走」的「難」是什麼意思？","不容易","很高興","很安靜"]]],["圈詞意義","選出詞語的意思",[["「涼快」是什麼意思？","清涼舒適","燙得受不了","又冷又濕"],["「暖和」是什麼意思？","溫暖、不冷","非常吵鬧","跑得很快"],["「隨身」是什麼意思？","帶在身邊","放在家裡","借給別人"],["「主意」是什麼意思？","心裡想到的辦法","穿在腳上的東西","王宮裡的房間"]]],["圈詞應用","選出適合填入句子的詞語",[["踩在柔軟的（　）上，腳底很舒服。","地毯","王宮","馬車"],["外面很冷，穿上外套就（　）多了。","暖和","難走","涼快"],["我怕忘記自己的想法，所以（　）帶著小筆記本。","隨身","於是","舒服"],["妹妹口渴了，（　）倒了一杯水來喝。","於是","一定","舒服"]]],["聽音辨詞","聽老師手機播放，或請老師念出詞語",[["聽一聽，選出你聽到的詞語。","涼快","兩塊","涼鞋"],["聽一聽，選出你聽到的詞語。","主意","注意","煮魚"],["聽一聽，選出你聽到的詞語。","地毯","地板","地攤"],["聽一聽，選出你聽到的詞語。","隨身","水聲","誰生"]]],["生字造詞","選出能和生字組成正確詞語的字",[["舒（　）","服","國","毯"],["想（　）","法","踩","宮"],["王（　）","宮","毯","踩"],["（　）車","馬","暖","毯"]]],["造詞入句","先想詞語，再放進正確的句子",[["用「腳」造詞，完成句子：他忘了穿鞋，便（　）走到門口。","赤腳","腳印","腳步"],["用「意」造詞，完成句子：姐姐想出一個好（　），可以省下許多時間。","主意","願意","注意"],["用「法」造詞，完成句子：這條路不好走，我們一起想（　）。","辦法","法官","書法"],["用「熱」造詞，完成句子：今天氣溫很高，天氣十分（　）。","炎熱","熱水","熱心"]]],["字音闖關","看詞語，選出指定生字的注音",[["「涼快」的「涼」怎麼念？","ㄌㄧㄤˊ","ㄌㄧㄤˋ","ㄐㄧㄥ"],["「地毯」的「毯」怎麼念？","ㄊㄢˇ","ㄊㄢˊ","ㄊㄤˇ"],["「難走」的「難」怎麼念？","ㄋㄢˊ","ㄋㄢˋ","ㄌㄢˊ"],["「於是」的「於」怎麼念？","ㄩˊ","ㄩˇ","ㄨˊ"],["「更舒服」的「更」怎麼念？","ㄍㄥˋ","ㄍㄥ","ㄐㄧㄥˋ"]]]]);</script>
+</body>
+</html>
